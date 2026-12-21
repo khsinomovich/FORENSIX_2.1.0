@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FORENSIX 2.1 — Лаборатория морфометрии</title>
+<link rel="stylesheet" href="style.css">
+<link rel="icon" type="image/webp" href="logo.webp">
+</head>
+<body>
+<aside class="sidebar">
+  <div class="brand"><img src="logo.webp" alt="FORENSIX" width="45" height="45" style="display:block;flex:0 0 45px;object-fit:contain;border-radius:9px;"><div><strong>FORENSIX<span class="version">2.1</span></strong><small></div></div>
+  <button class="primary new-exam" id="newExam">＋ Новое исследование</button>
+  <div class="nav-caption">Рабочее пространство</div><nav id="nav" aria-label="Разделы"></nav>
+  <div class="sidebar-foot"><div><span class="status-dot"></span> Локальная обработка</div><small>Учебно-исследовательский инструмент<br>Версия 2.1.0</small></div>
+</aside>
+<main>
+  <header class="topbar"><div><div class="path">FORENSIX / <span id="crumb">Анализ изображений</span></div><h1 id="title">Анализ изображений</h1></div><div class="top-actions"><div class="prefs"><select id="language" aria-label="Язык интерфейса"><option value="ru">Русский</option><option value="uz">O‘zbekcha</option><option value="en">English</option></select><button id="themeToggle" class="secondary" type="button" title="Сменить тему" aria-label="Сменить тему">☾</button></div><button id="demoBtn" class="secondary">Учебный пример</button><button id="reportBtn" class="primary">Сформировать отчёт ↗</button></div></header>
+  <div class="message" id="msg" role="status" aria-live="polite"></div>
+  <section id="dashboard">
+    <div class="welcome"><div><h2>Исследование ушной раковины</h2><p>Размечайте ориентиры, сравнивайте геометрические признаки и документируйте наблюдения.</p><button class="primary" id="startWork">Перейти к исследованию</button></div><div class="welcome-art" aria-hidden="true">◉</div></div>
+    <div class="grid">
+      <div class="panel"><h3>Текущая разметка</h3><div class="metric" id="dashPoints">0 / 28</div><p>Ориентиры на двух объектах</p></div>
+      <div class="panel"><h3>Измерения</h3><div class="metric" id="dashMeasures">0</div><p>Расстояния, углы, пропорции</p></div>
+      <div class="panel"><h3>Сеансы в памяти</h3><div class="metric" id="dashSessions">0</div><p id="recent"></p></div>
+    </div>
+    <div class="panel"><h3>Последние действия</h3><ul id="log"></ul></div>
+  </section>
+  <section id="analysis">
+    <div class="section-intro"><div><h2>Рабочая область</h2><p>Загрузите два снимка и выберите сторону ушной раковины.</p></div><span class="tag" id="totalPoints">0 из 28 меток</span></div>
+    <div class="toolstrip panel">
+      <div class="tool-list" role="group" aria-label="Инструменты">
+        <button data-mode="point" class="tool active">● Разметка</button>
+        <button data-mode="dist" class="tool">↔ Расстояние</button>
+        <button data-mode="angle" class="tool">∠ Угол</button>
+        <button data-mode="scale" class="tool">▥ Калибровка</button>
+        <button data-mode="pan" class="tool">✥ Перемещение</button><button data-mode="correct" class="tool">✎ Коррекция ИИ</button>
+      </div><div class="instruction"><span id="instruction"></span><button id="cancelPending" class="plain" hidden>Отмена</button></div>
+      <div id="scaleControls" hidden><label>Длина эталона, мм <input id="referenceMM" type="number" min="0.0001" step="any" value="10"></label><small>Эталон должен находиться в плоскости объекта.</small></div>
+    </div>
+    <div class="lab-grid"><div class="viewers" id="viewers"></div><div class="panel inspector">
+      <div class="inspector-head"><div><h3>Анатомические ориентиры</h3><small>Выберите метку и укажите её на снимке.</small></div></div>
+      <div class="segmented" role="group" aria-label="Активное изображение"><button data-object="0" class="active">Объект A</button><button data-object="1">Образец B</button></div>
+      <div id="manualInspector"><div class="progress-label"><span>Ручная разметка</span><strong id="progressText">0 / 14</strong></div><div class="progress"><i id="progressBar"></i></div>
+      <div id="anatomyList"></div><div class="inspector-actions"><button id="deletePoint" class="secondary">Удалить метку</button><button id="clearPoints" class="secondary">Очистить</button></div></div><div class="ai-editor" id="aiEditor" hidden><div class="card-heading"><h3>Коррекция точек ИИ</h3><span id="aiFocus"></span></div><p>Выберите номер точки ИИ, затем перетащите её или нажмите на нужное место снимка. После проверки перенесите точку в ручную разметку, явно выбрав соответствующий анатомический элемент.</p><div class="formline"><label>Точка ИИ<select id="aiPoint"></select></label><label>Анатомический элемент<select id="aiAnatomy"></select></label><button class="primary" id="acceptAI">Подтвердить точку</button></div><div class="formline"><button class="secondary" id="acceptAllAI">Подтвердить соответствие всех номеров</button><button class="secondary" id="restoreAI">Восстановить исходные подсказки</button><button class="secondary" id="deleteAI">Удалить выбранную точку ИИ</button></div></div>
+    </div></div>
+    <details class="panel ai"><summary><span class="ai-symbol">✦</span> <strong>Нейросетевая подсказка</strong><span class="mini-status">Экспериментально</span></summary>
+      <p>FORENSIX Pose V3 · 14 пронумерованных ориентиров. Подсказки отображаются отдельно от ручных меток; соответствие номеров модели анатомическим названиям не подтверждено. Проверяйте каждую точку вручную.</p><div class="ai-actions"><button class="primary" id="run">Запустить анализ</button><button class="secondary" id="toggleAI">Скрыть подсказки</button><span class="model-state">Модель загружается при запуске анализа.</span></div><button class="secondary" id="editAI">✎ Режим коррекции</button><div id="aiCoords" class="scroll"></div>
+    </details>
+    <div class="panel"><div class="card-heading"><h3>Геометрические измерения</h3><button class="plain" id="toMorph">Сравнить ориентиры ↗</button></div><div id="freeTable" class="scroll"></div></div>
+    <details class="panel coordinates"><summary><strong>Таблица координат ручной разметки</strong></summary><div class="scroll" id="coords"></div></details>
+  </section>
+  <section id="morph">
+    <div class="section-intro"><div><h2>Сравнительная морфометрия</h2><p>Рассчитайте один и тот же параметр на обоих объектах по размеченным ориентирам.</p></div></div>
+    <div class="panel compare-panel">
+      <div class="card-heading"><div><h3>Визуальное сравнение ориентиров</h3><small>Линии соединяют одноимённые подтверждённые точки.</small></div><div class="compare-buttons"><button id="demoCompare" class="secondary">Учебное сравнение</button><button id="backToMark" class="secondary">✎ Исправить разметку</button></div></div>
+      <div class="score-strip"><div><small>Геометрическое сходство</small><strong id="similarity">—</strong></div><div class="score-details"><span id="compareCoverage">0 / 14</span><small>Общие ориентиры</small><div class="score-track"><i id="similarityBar"></i></div></div><span class="score-caption">Не вероятность идентификации</span></div>
+      <div class="comparison-stage" id="comparisonStage"><div class="compare-photo"><div class="compare-caption"><span class="letter">A</span><strong>Исследуемый объект</strong></div><canvas id="compA" aria-label="Фотография A"></canvas></div><div class="compare-gap"><span>↔</span></div><div class="compare-photo"><div class="compare-caption"><span class="letter b">B</span><strong>Сравнительный образец</strong></div><canvas id="compB" aria-label="Фотография B"></canvas></div><svg id="comparisonLines" aria-hidden="true"></svg></div>
+      <p id="compareStatus" role="status"></p><div class="compare-options"><label class="check"><input id="showLinks" type="checkbox" checked> Показывать соединительные линии</label><label>Выделить ориентир<select id="compareSelect"><option value="-1">Все общие точки</option></select></label></div><div id="compareRows" class="scroll"></div>
+      <details class="method"><summary>Как рассчитан процент?</summary><p>Индекс равен среднему отношению меньшего нормированного межточечного расстояния к большему, умноженному на 100. Расстояния нормируются на среднеквадратичное межточечное расстояние каждого набора. Используются только общие подтверждённые анатомические метки (не менее четырёх). Учитывается форма, а не абсолютный размер. Отражённые конфигурации имеют одинаковые межточечные расстояния; ракурс, перспектива и ошибки разметки ограничивают интерпретацию. Это описательный, не валидированный показатель; он не устанавливает личность.</p></details>
+    </div><div class="panel"><h3>Новое сравнительное измерение</h3><div class="formline"><label>Тип<select id="type"><option value="dist">Расстояние (2 точки)</option><option value="angle">Угол (3 точки)</option><option value="ratio">Пропорция (4 точки)</option></select></label><div id="picks"></div><button class="primary" id="add">Добавить</button></div></div>
+    <div class="panel scroll" id="table"></div><p class="notice">Расстояния разных снимков сравнимы только при надлежащей калибровке обоих изображений. Углы и пропорции зависят от ракурса; это не установление личности.</p>
+    <div class="panel"><h3>Измерения по свободным точкам</h3><div id="freeMorph" class="scroll"></div></div>
+  </section>
+  <section id="archive">
+    <div class="panel"><h3>Сохранение материалов исследования</h3><p>Сеансы в памяти вкладки исчезают при закрытии. Для постоянного хранения экспортируйте проект в файл JSON на защищённый носитель. Файл включает оригинальные изображения и все ручные материалы; не передавайте его посторонним.</p><div class="formline"><button class="primary" id="save">Сохранить сеанс в памяти</button><button class="secondary" id="exportProject">Экспорт проекта</button><label class="file secondary">Импорт проекта<input id="importProject" type="file" accept=".json,application/json" hidden></label></div></div><div class="grid" id="sessions"></div>
+  </section>
+  <section id="reports">
+    <div class="panel noprint report-form"><h3>Реквизиты исследования</h3><div class="formline"><label>Номер исследования<input id="caseId" placeholder="Например, FX-001"></label><label>Специалист<input id="researcher" placeholder="Ф. И. О."></label></div><label>Наблюдения специалиста<textarea id="notes" rows="4" placeholder="Опишите признаки, различия, качество изображений и ограничения…"></textarea></label><div class="formline"><button class="primary" id="print">Печать / сохранить PDF</button><small>В диалоге печати выберите «Сохранить как PDF».</small></div></div>
+    <div class="panel report-paper" id="report"></div>
+  </section>
+  <section id="settings">
+    <div class="panel"><h3>Отображение</h3><label class="check"><input type="checkbox" id="labels"> Подписи точек</label><label>Размер точки <input type="range" id="size" min="3" max="10"></label><h3>О программе</h3><p>FORENSIX 2.1.0. Учебно-исследовательский прототип. Модель: models/forensix_pose.onnx. Не является утверждённой экспертной методикой и не устанавливает личность.</p><p>Ручные операции доступны без сети. Для запуска ИИ требуется библиотека ONNX Runtime Web и локальная модель; при отсутствии библиотеки ручная работа продолжает функционировать.</p></div>
+  </section>
+  <footer class="bottom">FORENSIX 2.1 · Морфологическое исследование ушной раковины <span>Фото обрабатываются в браузере</span></footer>
+</main>
+<script src="i18n.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

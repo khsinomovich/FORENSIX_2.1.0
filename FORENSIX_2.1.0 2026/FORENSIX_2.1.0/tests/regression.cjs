@@ -1,0 +1,56 @@
+const vm=require('vm'),fs=require('fs'),assert=require('assert');
+let js=fs.readFileSync(require('path').join(__dirname,'..','app.js'),'utf8');js=js.slice(0,js.indexOf('registerStatic(document.body);'));const translations=fs.readFileSync(require('path').join(__dirname,'..','i18n.js'),'utf8');
+const nodes=new Map();
+function element(id){if(!nodes.has(id))nodes.set(id,{value:'',innerHTML:'',textContent:'',style:{},classList:{toggle(){}},hidden:false});return nodes.get(id);}
+const context=vm.createContext({console,structuredClone,localStorage:{getItem(){return null}},document:{querySelector:element,querySelectorAll(){return []}},confirm:()=>true,setTimeout,clearTimeout,Date,Math});vm.runInContext(translations,context);vm.runInContext(js,context);
+const run=s=>vm.runInContext(s,context);
+assert.equal(run('anatomy.length'),14);
+assert.equal(run('measure("dist",[{x:0,y:0},{x:362.8,y:0}])'),362.8);
+assert.equal(run('measure("angle",[{x:0,y:0},{x:0,y:10},{x:10,y:10}])'),90);
+assert.equal(run('measure("ratio",[{x:0,y:0},{x:10,y:0},{x:0,y:0},{x:5,y:0}])'),2);
+assert.equal(run('measure("angle",[{x:0,y:0},{x:0,y:0},{x:10,y:10}])'),null);
+run('images[0].pts[0]={x:12,y:34}; images[0].pts[1]={x:88,y:55}; images[0].side="Правое"; images[1].side="Левое"; mode="dist"; addFree(images[0],{x:0,y:0}); addFree(images[0],{x:362.8,y:0});');
+assert(/362,8 px/.test(run('freeRows(false)')));
+run('$("#referenceMM").value="10";mode="scale";addFree(images[0],{x:0,y:0});addFree(images[0],{x:362.8,y:0});');
+assert.equal(run('images[0].scale.mm'),10);assert(Math.abs(run('images[0].scale.pxPerMm')-36.28)<1e-10);assert(/10 мм/.test(run('freeRows(false)')));
+run('mode="angle";addFree(images[0],{x:0,y:0});addFree(images[0],{x:0,y:10});addFree(images[0],{x:10,y:10});');
+assert(/90°/.test(run('freeRows(false)')));
+assert.equal(run('images[1].scale'),null);
+assert(/Нижняя часть завитка/.test(run('coordTable()')));
+run('$("#caseId").value="TEST-001";$("#researcher").value="Тестовый специалист";$("#notes").value="Наблюдение <проверка>";renderReport()');
+const report=element('#report').innerHTML;
+assert(report.includes('Правое')&&report.includes('Левое')&&report.includes('Наблюдение &lt;проверка&gt;')&&report.includes('10 мм')&&report.includes('90°'));
+assert.equal(run('makeSession().meta.notes'),'Наблюдение <проверка>');
+assert.equal(run('makeSession().images[0].free.length'),2);
+assert.equal(run('makeSession().images[0].scale.mm'),10);
+console.log('PASS: 14 названий; 362,8 px; калибровка по эталону 10 мм; угол 90°; пропорция 2; независимый масштаб A/B; координаты, стороны и наблюдения в HTML отчёта; экранирование; сериализация сеанса.');
+
+// Test shared confirmed geometry: no score from AI hints alone or too few points.
+assert.equal(run('shapeStats(images[0].pts,images[1].pts).score'),null);
+run('var sample=[{x:0,y:0},{x:10,y:0},{x:0,y:10},{x:10,y:10}]; var rotated=sample.map(p=>({x:50-3*p.y,y:40+3*p.x}));');
+assert(Math.abs(run('shapeStats(sample,rotated).score')-100)<1e-9);
+assert.equal(run('shapeStats(sample,rotated).pairs'),6);
+assert.equal(run('shapeStats(sample.slice(0,3),rotated).score'),null);
+assert.equal(run('shapeStats([{x:0,y:0},{x:0,y:0},sample[2],sample[3]],rotated).score'),null);
+const changed=run('shapeStats(sample,[{x:50,y:40},{x:50,y:70},{x:20,y:40},{x:8,y:74}]).score');
+assert(changed>0&&changed<100);
+// Original AI layer is not overwritten. User must confirm the corrected point.
+run('var specimen=blank();specimen.img={width:500,height:500};specimen.ai=Array(N).fill(null);specimen.ai[2]={x:12,y:34,conf:.8};specimen.aiOriginal=clone(specimen.ai);');
+assert(run('setAIPoint(specimen,2,{x:100,y:200})'));
+assert.equal(run('specimen.aiOriginal[2].x'),12);
+assert.equal(run('specimen.ai[2].x'),100);
+assert.equal(run('specimen.ai[2].edited'),true);
+assert.equal(run('specimen.pts[2]'),null);
+assert.equal(run('setAIPoint(specimen,3,{x:-1,y:2})'),false);
+assert(run('confirmAIPoint(specimen,2,5)'));
+assert.equal(run('specimen.pts[5].x'),100);
+assert.equal(run('specimen.pts[2]'),null);
+assert(run('setAIPoint(specimen,8,{x:80,y:90})'));
+run('images[0]=specimen;images[1]=blank();');
+assert.equal(run('makeSession().images[0].ai[8].edited'),true);
+assert.equal(run('makeSession().images[0].aiOriginal[2].x'),12);
+run('fxLang="uz"');assert.equal(run('tr("Геометрическое сходство")'),'Geometrik o‘xshashlik');assert.equal(run('tr("Козелок")'),'Quloq do‘mbog‘i');
+assert(/Quloq suprasi/.test(run('coordTable()')));
+run('fxLang="en"');assert.equal(run('tr("Геометрическое сходство")'),'Geometric similarity');assert(/Lower helix/.test(run('coordTable()')));
+run('fxLang="ru"');assert.equal(run('tr("Геометрическое сходство")'),'Геометрическое сходство');
+console.log('PASS: geometry index scale/translation/rotation invariance, different shape, insufficient and duplicate marks; point correction, explicit confirmation and project serialization; RU/UZ/EN.');
